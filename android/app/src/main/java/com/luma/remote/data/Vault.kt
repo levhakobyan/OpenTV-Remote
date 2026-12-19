@@ -101,6 +101,6 @@ class Vault(context: Context) {
         if(cleaned!=old) { if(cleaned==null)edit.remove("layout:$deviceId") else edit.putString("layout:$deviceId",cleaned) }
         edit.apply()
     }
-    fun forget(device: TvDevice) { write(saved().filter { it.id != device.id }); prefs.edit().remove("s:pin:${device.id}").remove("s:lg:${device.id}").remove("s:samsung-pin:${device.id}").remove("s:samsung-token:${device.id}").remove("s:samsung-mode:${device.id}").remove("apps:${device.id}").remove("layout:${device.id}").remove("canvas:${device.id}").apply() }
+    fun forget(device: TvDevice) { write(saved().filter { it.id != device.id }); prefs.edit().remove("s:pin:${device.id}").remove("s:lg:${device.id}").remove("s:lg-tls:${device.id}").remove("s:lg-pin:${device.id}").remove("s:lg-mode:${device.id}").remove("s:samsung-pin:${device.id}").remove("s:samsung-token:${device.id}").remove("s:samsung-mode:${device.id}").remove("apps:${device.id}").remove("layout:${device.id}").remove("canvas:${device.id}").apply() }
     private fun write(devices: List<TvDevice>) { prefs.edit().putString("devices",JSONArray(devices.map { JSONObject().put("id",it.id).put("name",it.name).put("host",it.host).put("platform",it.platform.name) }).toString()).apply() }
 }

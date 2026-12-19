@@ -78,7 +78,9 @@ class Discovery(private val context: Context) {
                 DatagramSocket().use { socket ->
                     udp=socket; socket.soTimeout=1000
                     val packet="M-SEARCH * HTTP/1.1\r\nHOST: 239.255.255.250:1900\r\nMAN: \"ssdp:discover\"\r\nMX: 3\r\nST: ssdp:all\r\n\r\n".toByteArray()
-                    repeat(2) { socket.send(DatagramPacket(packet,packet.size,InetAddress.getByName("239.255.255.250"),1900)) }
+                    val lgPacket=String(packet).replace("ssdp:all","urn:lge-com:service:webos-second-screen:1").toByteArray()
+                    val group=InetAddress.getByName("239.255.255.250")
+                    for (query in listOf(lgPacket,packet,packet)) socket.send(DatagramPacket(query,query.size,group,1900))
                     val end=System.currentTimeMillis()+9000; val seen=mutableSetOf<String>()
                     while(isActive && System.currentTimeMillis()<end) {
                         try {
@@ -87,7 +89,7 @@ class Discovery(private val context: Context) {
                             if(!LocalAddress.valid(host)) continue
                             val headers=String(response.data,0,response.length).lineSequence().mapNotNull { line -> val i=line.indexOf(':'); if(i<0)null else line.substring(0,i).trim().lowercase() to line.substring(i+1).trim() }.toMap()
                             val location=headers["location"] ?: continue
-                            if(seen.add(location)) launch { describe(host,location) }
+                            if(seen.add(location)) launch { describe(host,location,headers["st"]=="urn:lge-com:service:webos-second-screen:1") }
                         } catch(_:SocketTimeoutException) { }
                     }
                 }
@@ -95,7 +97,7 @@ class Discovery(private val context: Context) {
             finally { if(attempt==generation) { scanning.value=false; stopNsd() } }
         }
     }
-    private fun describe(host:String, location:String) {
+    private fun describe(host:String, location:String, lgService:Boolean) {
         runCatching {
             val uri=URI(location); require(uri.scheme=="http" && uri.host==host && uri.userInfo==null && (uri.port==-1 || uri.port in 1..65535))
             http.newCall(Request.Builder().url(location).build()).execute().use { response ->
@@ -106,7 +108,7 @@ class Discovery(private val context: Context) {
                 val values=mutableMapOf<String,String>(); var event=parser.eventType
                 while(event!=XmlPullParser.END_DOCUMENT) { if(event==XmlPullParser.START_TAG && parser.name in setOf("friendlyName","manufacturer","modelName","UDN","deviceType")) values[parser.name]=parser.nextText(); event=parser.next() }
                 val all=values.values.joinToString(" ").lowercase()
-                val platform=when { all.contains("webos") || all.contains("lg electronics") -> Platform.LG; all.contains("samsung") -> Platform.SAMSUNG; all.contains("roku") -> Platform.ROKU; all.contains("amazon") || all.contains("fire tv") -> Platform.FIRE_TV; else -> return }
+                val platform=when { lgService || all.contains("webos") || all.contains("lg electronics") -> Platform.LG; all.contains("samsung") -> Platform.SAMSUNG; all.contains("roku") -> Platform.ROKU; all.contains("amazon") || all.contains("fire tv") -> Platform.FIRE_TV; else -> return }
                 if(platform==Platform.SAMSUNG) {
                     val type=values["deviceType"].orEmpty()
                     if(!type.contains("MediaRenderer",true) && !type.contains("RemoteControlReceiver",true) && !all.contains("dtv") && !all.contains("smarttv"))return
@@ -116,7 +118,12 @@ class Discovery(private val context: Context) {
                     add(info?.device(host) ?: TvDevice("samsung:$id",name,host,Platform.SAMSUNG))
                     return
                 }
-                add(TvDevice(values["UDN"] ?: "$platform:$host",values["friendlyName"] ?: platform.title,host,platform))
+                // A webOS TV may advertise several UPnP profiles with different UUIDs.
+                // Prefer the remote service identity when both profiles respond.
+                val tv=TvDevice(values["UDN"] ?: "$platform:$host",values["friendlyName"] ?: platform.title,host,platform)
+                if(platform==Platform.LG && !lgService) {
+                    devices.update { old -> if(old.any { it.platform==Platform.LG && it.host==host })old else old+tv }
+                } else add(tv)
             }
         }
     }

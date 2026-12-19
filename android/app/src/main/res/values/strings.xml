@@ -7,7 +7,7 @@
     <string name="ui_appearance">Appearance</string>
     <string name="ui_compatibility_privacy">Compatibility &amp; privacy</string>
     <string name="ui_about_opentv_remote">About OpenTV-Remote</string>
-    <string name="ui_android_tv_wi_fi_control_reported_working_by_the_user_new_shortcu">Android TV Wi-Fi control: reported working by the user. New shortcuts and TV keys still need testing on the TV. LG webOS uses local port 3000 and TV approval; hardware testing is pending.</string>
+    <string name="ui_android_tv_wi_fi_control_reported_working_by_the_user_new_shortcu">Android TV Wi-Fi control: reported working by the user. New shortcuts and TV keys still need testing on the TV. LG webOS supports a PIN or on-screen approval.</string>
     <string name="ui_bluetooth_android_9_hid_mouse_keyboard_where_supported_touchpad_g">Bluetooth: Android 9+ HID mouse + keyboard where supported. Touchpad / gyro can send real mouse reports; TV support needs hardware testing. Keyboard Home and Escape may behave differently by TV.</string>
     <string name="ui_roku_wi_fi_control_is_restricted_by_roku_samsung_local_wi_fi_need">Roku Wi-Fi control is restricted by Roku. Samsung local Wi-Fi needs a compatible Tizen remote service and TV approval. Samsung hardware testing is pending. Fire TV Wi-Fi is not included. No ADB or accessibility-service shortcuts.</string>
     <string name="ui_pairing_secrets_stay_encrypted_on_your_phone_no_account_ads_or_an">Pairing secrets stay encrypted on your phone. No account, ads or analytics. LG legacy traffic and Samsung legacy mode travel unencrypted on your home network.</string>
@@ -36,7 +36,6 @@
     <string name="ui_bluetooth_remote">Bluetooth remote</string>
     <string name="ui_connect_by_ip">Connect by IP</string>
     <string name="ui_connect_to_1_s">Connect to %1$s?</string>
-    <string name="ui_this_lg_provider_uses_legacy_unencrypted_local_port_3000_use_a_tr">This LG provider uses legacy, unencrypted local port 3000. Use a trusted home network. Accept the pairing request on your TV. Newer TVs that require secure port 3001 are not supported yet.</string>
     <string name="ui_connect_on_trusted_wi_fi">Connect on trusted Wi-Fi</string>
     <string name="ui_cancel">Cancel</string>
     <string name="ui_find_the_tv_s_local_ipv4_address_in_its_network_settings_we_ll_ch">Find the TV’s local IPv4 address in its network settings. We’ll check which remote service it exposes.</string>
@@ -362,7 +361,6 @@
     <string name="status_enter_a_local_ipv4_address_such_as_192_168_1_20">Enter a local IPv4 address, such as 192.168.1.20.</string>
     <string name="status_checking_device_services">Checking device services…</string>
     <string name="status_no_supported_remote_service_responded_turn_on_the_tv_and_check_ne">No supported remote service responded. Turn on the TV and check network isolation.</string>
-    <string name="status_lg_uses_unencrypted_local_port_3000_connect_from_devices_only_on">LG uses unencrypted local port 3000. Connect from Devices only on a trusted home network.</string>
     <string name="status_connection_paused_while_opentv_remote_is_in_the_background">Connection paused while OpenTV-Remote is in the background</string>
     <string name="status_could_not_restore_phone_hid_check_nearby_devices_permission_then">Could not restore phone HID. Check Nearby devices permission, then retry setup.</string>
     <string name="status_roku_currently_prohibits_ecp_commands_from_third_party_mobile_pla">Roku currently prohibits ECP commands from third-party mobile platforms. This app cannot offer Roku Wi-Fi remote control. Use the official Roku remote, or try Bluetooth only if your device accepts HID keyboards.</string>
@@ -419,7 +417,6 @@
     <string name="status_could_not_finish_pairing_try_again">Could not finish pairing. Try again.</string>
     <string name="status_tv_denied_pairing_try_again_and_accept_the_tv_prompt">TV denied pairing. Try again and accept the TV prompt.</string>
     <string name="status_the_tv_sent_an_invalid_response_reconnect_to_try_again">The TV sent an invalid response. Reconnect to try again.</string>
-    <string name="status_lg_connection_unavailable_this_build_supports_local_port_3000_tvs">LG connection unavailable. This build supports local port 3000; TVs requiring secure port 3001 need a secure provider update.</string>
     <string name="status_tv_disconnected_reconnect_to_continue">TV disconnected. Reconnect to continue.</string>
     <string name="status_pairing_timed_out_reconnect_then_accept_the_prompt_on_your_tv">Pairing timed out. Reconnect, then accept the prompt on your TV.</string>
     <string name="status_pointer_disconnected_reconnect_to_restore_navigation">Pointer disconnected. Reconnect to restore navigation.</string>
@@ -443,4 +440,24 @@
     <string name="ui_ime_selection_help">Selection is applied with your next edit; moving only the cursor does not move it on TV.</string>
     <string name="ui_ime_enter">Enter on TV</string>
     <string name="ui_ime_enter_unavailable">Wait for the TV to confirm the edit, or use the TV’s own submit control.</string>
+    <string name="lg_certificate">Confirm the address %1$s belongs to your LG on your home Wi-Fi. The app will remember this certificate, then request a PIN on the TV.</string>
+    <string name="lg_enter_pin">Enter the 4 to 8 digits shown on your LG TV. Include any leading zeros.</string>
+    <string name="lg_pair">Pair with TV</string>
+    <string name="lg_prompt_instead">No code? Approve on the TV instead</string>
+    <string name="lg_pin_instead">Use a PIN instead</string>
+    <string name="lg_timeout">Pairing timed out. Reconnect for a new code.</string>
+    <string name="lg_denied">LG declined pairing. Reconnect and use the new code on the TV.</string>
+    <string name="lg_unavailable">Cannot reach LG. Check TV power, Wi-Fi and LG Connect Apps in the TV network settings.</string>
+    <string name="lg_changed">The LG certificate changed. Check the TV address before resetting pairing.</string>
+    <string name="lg_loading">Loading controls, apps and inputs…</string>
+    <string name="lg_turn_off">Turn off this TV?</string>
+    <string name="lg_power_warning">You may need the physical button on the TV to turn it back on.</string>
+    <string name="lg_power_off">Turn off</string>
+    <string name="lg_apps">Installed apps</string>
+    <string name="lg_input_menu">Show inputs on TV</string>
+    <string name="lg_reset">Clear the saved LG certificate and pairing key? Your layout and shortcuts will stay. Check the TV address before pairing again.</string>
+    <string name="lg_wake">Wake TV</string>
+    <string name="lg_wake_hint">Requires Mobile TV On to be enabled on the TV. Enter the MAC address of the TV network connection. This phone will remember it.</string>
+    <string name="lg_mac">TV MAC address</string>
+    <string name="lg_waking">Wake request sent. Reconnecting in 8 seconds…</string>
 </resources>

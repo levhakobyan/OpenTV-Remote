@@ -15,7 +15,8 @@ enum class Command(val label: String, val androidKey: Int) {
 data class Capabilities(val commands: Set<Command> = emptySet(), val text: Boolean = false, val pointer: Boolean = false, val apps: Boolean = false, val scroll: Boolean = false)
 enum class Phase { DISCONNECTED, CONNECTING, PAIRING, READY, ERROR }
 data class PeerIdentity(val fingerprint:String)
-data class RemoteState(val phase: Phase = Phase.DISCONNECTED, val message: String = "Choose a TV to get started", val capabilities: Capabilities = Capabilities(), val volume: Int? = null, val keyboardRequest: TvKeyboardRequest? = null, val ime:TvImeState=TvImeState(), val identity:PeerIdentity?=null, val legacyAvailable:Boolean=false, val retryable:Boolean=true, val canResetPairing:Boolean=false, val legacyConnection:Boolean=false, @StringRes val messageRes:Int=R.string.status_choose_a_tv_to_get_started)
+data class RemoteState(val phase: Phase = Phase.DISCONNECTED, val message: String = "Choose a TV to get started", val capabilities: Capabilities = Capabilities(), val volume: Int? = null, val keyboardRequest: TvKeyboardRequest? = null, val ime:TvImeState=TvImeState(), val identity:PeerIdentity?=null, val legacyAvailable:Boolean=false, val retryable:Boolean=true, val canResetPairing:Boolean=false, val legacyConnection:Boolean=false, @StringRes val messageRes:Int=R.string.status_choose_a_tv_to_get_started,
+    val lgPin:Boolean=false, val lgApps:List<WebOsTarget> = emptyList(), val lgInputs:List<WebOsTarget> = emptyList())
 enum class KeyDirection(val wire:Int) { DOWN(1), UP(2), SHORT(3) }
 interface RemoteProvider {
     val state: StateFlow<RemoteState>
