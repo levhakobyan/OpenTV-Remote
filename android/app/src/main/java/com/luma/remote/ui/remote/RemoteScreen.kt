@@ -34,7 +34,7 @@ import androidx.lifecycle.compose.collectAsStateWithLifecycle
 import com.luma.remote.RemoteViewModel
 import com.luma.remote.protocol.*
 
-private enum class RemotePanel { NUMBERS, MORE, SHORTCUTS, TV_SETUP, ALL_KEYS }
+private enum class RemotePanel { NUMBERS, MORE, SHORTCUTS, TV_SETUP, ALL_KEYS, LG_APPS, LG_INPUTS }
 private val LocalRemoteLayout=staticCompositionLocalOf { RemoteLayout() }
 private val controlTarget:Dp @Composable get()=LocalRemoteLayout.current.size.target.dp
 private val controlHeight:Dp @Composable get()=controlTarget+8.dp
@@ -43,6 +43,15 @@ private val controlHeight:Dp @Composable get()=controlTarget+8.dp
 @Composable internal fun RemoteScreen(vm:RemoteViewModel,tv:TvDevice?,state:RemoteState,onInfo:()->Unit={},onAppearance:()->Unit={},onLanguage:()->Unit={}) {
     val strings=LocalContext.current.resources
 
+    val lg = tv?.platform == Platform.LG
+    val confirmPower by vm.confirmLgPower.collectAsStateWithLifecycle()
+    if (lg && confirmPower && state.phase==Phase.READY) {
+        AlertDialog(containerColor=Panel,onDismissRequest={vm.confirmLgPower.value=false},
+            title={Text(strings.getString(R.string.lg_turn_off))},
+            text={Text(strings.getString(R.string.lg_power_warning))},
+            confirmButton={TextButton(onClick=vm::powerOffLg) { Text(strings.getString(R.string.lg_power_off)) }},
+            dismissButton={TextButton(onClick={vm.confirmLgPower.value=false}) { Text(strings.getString(R.string.ui_cancel)) }})
+    }
     var panel by remember { mutableStateOf<RemotePanel?>(null) }
     var textEntry by remember { mutableStateOf(false) }
     var menu by remember { mutableStateOf(false) }
@@ -74,7 +83,7 @@ private val controlHeight:Dp @Composable get()=controlTarget+8.dp
             else if(panel==null) { handledKeyboard=request.id; textEntry=true }
         }
     }
-    Column(Modifier.fillMaxSize().padding(horizontal=if(custom)6.dp else 20.dp,vertical=8.dp),verticalArrangement=Arrangement.spacedBy(8.dp)) {
+    Column(Modifier.fillMaxSize().padding(horizontal=if(custom || lg)6.dp else 20.dp,vertical=8.dp),verticalArrangement=Arrangement.spacedBy(8.dp)) {
         if(tv==null) {
             Column(Modifier.fillMaxSize().verticalScroll(rememberScrollState()),verticalArrangement=Arrangement.spacedBy(16.dp)) {
                 Text(strings.getString(R.string.ui_connect_your_tv),fontSize=24.sp,fontWeight=FontWeight.SemiBold)
@@ -84,13 +93,20 @@ private val controlHeight:Dp @Composable get()=controlTarget+8.dp
         } else {
             if(state.phase==Phase.READY)Row(Modifier.fillMaxWidth(),verticalAlignment=Alignment.CenterVertically) {
                 IconButton(onClick={canvasEditing=true}) { Icon(Icons.Outlined.Tune,strings.getString(R.string.ui_customize_remote),tint=Accent) }
-                Text(if(custom && canvas!!.items.any { it.kind==CanvasKind.TOUCH } || !custom && layout.gestures)strings.getString(R.string.ui_touchpad) else strings.getString(R.string.ui_remote),Modifier.weight(1f),fontSize=12.sp,color=Muted,maxLines=1,overflow=TextOverflow.Ellipsis)
+                if(!lg)Text(if(custom && canvas!!.items.any { it.kind==CanvasKind.TOUCH } || !custom && layout.gestures)strings.getString(R.string.ui_touchpad) else strings.getString(R.string.ui_remote),Modifier.weight(1f),fontSize=12.sp,color=Muted,maxLines=1,overflow=TextOverflow.Ellipsis)
+                if(lg)Spacer(Modifier.weight(1f))
                 IconButton(onClick={vm.page.value=1}) { Icon(Icons.Outlined.SwapHoriz,strings.getString(R.string.ui_switch_tv),tint=Muted) }
+                if(lg) {
+                    IconButton(onClick={panel=RemotePanel.LG_INPUTS}) { Icon(Icons.Outlined.Input,strings.getString(R.string.label_command_input),tint=Accent) }
+                    if(state.lgApps.isNotEmpty() && androidx.compose.ui.platform.LocalConfiguration.current.screenWidthDp>=352)IconButton(onClick={panel=RemotePanel.LG_APPS}) { Icon(Icons.Outlined.Apps,strings.getString(R.string.lg_apps),tint=Accent) }
+                }
                 if(!custom && (caps.pointer || GestureNavigation.supported(caps)))IconButton(onClick={vm.saveLayout(layout.copy(gestures=!layout.gestures))},modifier=Modifier.semantics { stateDescription=if(layout.gestures)strings.getString(R.string.ui_touch) else strings.getString(R.string.ui_d_pad) }) { Icon(if(layout.gestures)Icons.Outlined.ControlCamera else Icons.Outlined.TouchApp,if(layout.gestures)strings.getString(R.string.ui_use_d_pad) else strings.getString(R.string.ui_use_touch_navigation),tint=if(layout.gestures)Accent else Muted) }
                 Box {
                     IconButton(onClick={menu=true}) { Icon(Icons.Outlined.MoreVert,strings.getString(R.string.ui_remote_menu),tint=Muted) }
                     DropdownMenu(expanded=menu,onDismissRequest={menu=false}) {
                         if(caps.pointer || GestureNavigation.supported(caps))DropdownMenuItem(text={Text(strings.getString(R.string.ui_motion_remote))},leadingIcon={Icon(Icons.Outlined.ScreenRotation,null)},onClick={menu=false;motion=true})
+                        if(lg && state.lgApps.isNotEmpty())DropdownMenuItem(text={Text(strings.getString(R.string.lg_apps))},leadingIcon={Icon(Icons.Outlined.Apps,null)},onClick={menu=false;panel=RemotePanel.LG_APPS})
+                        if(lg)DropdownMenuItem(text={Text(strings.getString(R.string.label_command_input))},leadingIcon={Icon(Icons.Outlined.Input,null)},onClick={menu=false;panel=RemotePanel.LG_INPUTS})
                         if(caps.apps)DropdownMenuItem(text={Text(strings.getString(R.string.ui_app_shortcuts))},leadingIcon={Icon(Icons.Outlined.Apps,null)},onClick={menu=false;panel=RemotePanel.SHORTCUTS})
                         if(caps.text)DropdownMenuItem(text={Text(strings.getString(R.string.ui_keyboard))},leadingIcon={Icon(Icons.Outlined.Keyboard,null)},onClick={menu=false;textEntry=true})
                         if(Command.TV in caps.commands || Command.INPUT in caps.commands || Command.CHANNEL_UP in caps.commands || caps.apps)DropdownMenuItem(text={Text(strings.getString(R.string.ui_tv_button))},leadingIcon={Icon(Icons.Outlined.Tv,null)},onClick={menu=false;panel=RemotePanel.TV_SETUP})
@@ -116,19 +132,45 @@ private val controlHeight:Dp @Composable get()=controlTarget+8.dp
                     }
                     state.identity?.let { identity ->
                         Text(strings.getString(R.string.ui_confirm_tv_identity),fontSize=22.sp,fontWeight=FontWeight.SemiBold)
-                        Text(strings.getString(R.string.ui_samsung_tvs_use_local_certificates_continue_only_for_the_tv_you_s),color=Muted,fontSize=13.sp)
+                        Text(if(lg)strings.getString(R.string.lg_certificate,tv.host) else strings.getString(R.string.ui_samsung_tvs_use_local_certificates_continue_only_for_the_tv_you_s),color=Muted,fontSize=13.sp)
                         Text(strings.getString(R.string.ui_certificate_sha_256),color=Muted,fontSize=12.sp)
                         Text(identity.fingerprint.chunked(4).joinToString(":"),fontSize=12.sp,fontFamily=androidx.compose.ui.text.font.FontFamily.Monospace)
                         Button(onClick=vm::trustTvIdentity,modifier=Modifier.fillMaxWidth().heightIn(min=48.dp)) { Text(strings.getString(R.string.ui_trust_tv_continue)) }
                         TextButton(onClick=vm::cancelConnectionSelection) { Text(strings.getString(R.string.ui_back_to_devices)) }
                     }
-                    if(state.legacyConnection)TextButton(onClick=vm::useSecureSamsung) { Text(strings.getString(R.string.ui_try_secure_wi_fi)) }
-                    if(state.canResetPairing)OutlinedButton(onClick={resetPairing=true},modifier=Modifier.fillMaxWidth().heightIn(min=48.dp)) { Text(strings.getString(R.string.ui_reset_samsung_pairing)) }
+                    if(lg && state.phase==Phase.ERROR && state.messageRes==R.string.lg_denied && !state.canResetPairing) {
+                        // Prompt-only TVs can reject PIN registration before the pairing screen appears.
+                        TextButton(onClick={vm.changeLgPairing(!state.lgPin)}) {
+                            Text(strings.getString(if(state.lgPin)R.string.lg_prompt_instead else R.string.lg_pin_instead))
+                        }
+                    }
+                    if(lg && state.phase==Phase.ERROR && state.messageRes==R.string.lg_unavailable) {
+                        var wakeDialog by remember(tv.id) { mutableStateOf(false) }
+                        OutlinedButton(onClick={wakeDialog=true},modifier=Modifier.fillMaxWidth()) { Text(strings.getString(R.string.lg_wake)) }
+                        if(wakeDialog) {
+                            var address by remember(tv.id) { mutableStateOf(vm.wakeAddress(tv)) }
+                            AlertDialog(containerColor=Panel,onDismissRequest={wakeDialog=false},
+                                title={Text(strings.getString(R.string.lg_wake))},
+                                text={Column(verticalArrangement=Arrangement.spacedBy(12.dp)) {
+                                    Text(strings.getString(R.string.lg_wake_hint))
+                                    OutlinedTextField(address,{if(it.length<=17)address=it},singleLine=true,
+                                        label={Text(strings.getString(R.string.lg_mac))},placeholder={Text("00:11:22:33:44:55")})
+                                }},
+                                confirmButton={TextButton(enabled=WebOsWake.address(address)!=null,
+                                    onClick={wakeDialog=false;vm.wakeLg(tv,address)}) { Text(strings.getString(R.string.lg_wake)) }},
+                                dismissButton={TextButton(onClick={wakeDialog=false}) { Text(strings.getString(R.string.ui_cancel)) }})
+                        }
+                    }
+                    if(state.legacyConnection)TextButton(onClick=vm::useSecureWifi) { Text(strings.getString(R.string.ui_try_secure_wi_fi)) }
+                    if(state.canResetPairing)OutlinedButton(onClick={resetPairing=true},modifier=Modifier.fillMaxWidth().heightIn(min=48.dp)) { Text(strings.getString(if(lg)R.string.ui_reset_pairing else R.string.ui_reset_samsung_pairing)) }
                     if(state.legacyAvailable)OutlinedButton(onClick={legacyConsent=true},modifier=Modifier.fillMaxWidth().heightIn(min=48.dp)) { Text(strings.getString(R.string.ui_try_legacy_wi_fi)) }
                     when(state.phase) {
                         Phase.PAIRING -> {
-                            if(tv.platform==Platform.ANDROID_TV)Pairing(vm) else Text(strings.getString(R.string.ui_accept_the_request_on_your_tv))
-                            TextButton(onClick={if(tv.platform==Platform.SAMSUNG)vm.cancelConnectionSelection() else vm.forget(tv)}) { Text(strings.getString(R.string.ui_cancel)) }
+                            if(tv.platform==Platform.ANDROID_TV || state.lgPin)Pairing(vm) else if(!lg) Text(strings.getString(R.string.ui_accept_the_request_on_your_tv))
+                            if(lg)TextButton(onClick={vm.changeLgPairing(!state.lgPin)}) {
+                                Text(strings.getString(if(state.lgPin)R.string.lg_prompt_instead else R.string.lg_pin_instead))
+                            }
+                            TextButton(onClick={if(lg || tv.platform==Platform.SAMSUNG)vm.cancelConnectionSelection() else vm.forget(tv)}) { Text(strings.getString(R.string.ui_cancel)) }
                         }
                         Phase.CONNECTING -> Unit
                         else -> Button(onClick=vm::reconnect,modifier=Modifier.heightIn(min=48.dp)) { Icon(Icons.Outlined.Refresh,null); Spacer(Modifier.width(8.dp)); Text(strings.getString(R.string.ui_reconnect)) }
@@ -137,7 +179,7 @@ private val controlHeight:Dp @Composable get()=controlTarget+8.dp
             } else {
                 if(state.legacyConnection)Row(Modifier.fillMaxWidth(),verticalAlignment=Alignment.CenterVertically) {
                     Text(strings.getString(R.string.ui_legacy_wi_fi_unencrypted),Modifier.weight(1f),color=Muted,fontSize=12.sp)
-                    TextButton(onClick=vm::useSecureSamsung) { Text(strings.getString(R.string.ui_try_secure_wi_fi),fontSize=12.sp) }
+                    TextButton(onClick=vm::useSecureWifi) { Text(strings.getString(R.string.ui_try_secure_wi_fi),fontSize=12.sp) }
                 }
                 if(!state.message.startsWith("Connected"))Text(strings.getString(state.messageRes),color=MaterialTheme.colorScheme.error,fontSize=13.sp)
                 if(custom)RemoteCanvasBoard(vm,canvas!!,state,shortcuts,Modifier.weight(1f),keyboard={textEntry=true},numbers={panel=RemotePanel.NUMBERS},tvSetup={if(layout.tvConfigured && (layout.tvAction.command in caps.commands || layout.tvAction==TvAction.APP && caps.apps && shortcuts.any { it.url==layout.tvApp }))vm.tvAction() else panel=RemotePanel.TV_SETUP},edit={canvasEditing=true})
@@ -222,8 +264,8 @@ private val controlHeight:Dp @Composable get()=controlTarget+8.dp
     }
     val editorInitial=remember(tv?.id,canvasEditing) { canvas ?: if(canvasEditing)RemoteCanvas.preset(layout.preset,editState.capabilities,shortcuts) else RemoteCanvas(emptyList()) }
     if(canvasEditing && tv!=null)RemoteCanvasEditor(vm,tv.id,editorInitial,editState,shortcuts) { canvasEditing=false }
-    if(resetPairing)AlertDialog(containerColor=Panel,onDismissRequest={resetPairing=false},title={Text(strings.getString(R.string.ui_reset_samsung_pairing_120))},text={Text(strings.getString(R.string.ui_the_tv_certificate_changed_continue_only_if_you_expect_a_tv_reset))},confirmButton={TextButton(onClick={resetPairing=false;vm.resetSamsungPairing()}) { Text(strings.getString(R.string.ui_reset_pairing)) }},dismissButton={TextButton(onClick={resetPairing=false}) { Text(strings.getString(R.string.ui_cancel)) }})
-    if(legacyConsent)AlertDialog(containerColor=Panel,onDismissRequest={legacyConsent=false},title={Text(strings.getString(R.string.ui_use_legacy_wi_fi))},text={Text(strings.getString(R.string.ui_this_tv_s_older_local_mode_sends_controls_and_typed_text_unencryp))},confirmButton={TextButton(onClick={legacyConsent=false;vm.useLegacySamsung()}) { Text(strings.getString(R.string.ui_use_legacy_wi_fi_125)) }},dismissButton={TextButton(onClick={legacyConsent=false}) { Text(strings.getString(R.string.ui_cancel)) }})
+    if(resetPairing)AlertDialog(containerColor=Panel,onDismissRequest={resetPairing=false},title={Text(strings.getString(if(lg)R.string.ui_reset_pairing else R.string.ui_reset_samsung_pairing_120))},text={Text(strings.getString(if(lg)R.string.lg_reset else R.string.ui_the_tv_certificate_changed_continue_only_if_you_expect_a_tv_reset))},confirmButton={TextButton(onClick={resetPairing=false;vm.resetWifiPairing()}) { Text(strings.getString(R.string.ui_reset_pairing)) }},dismissButton={TextButton(onClick={resetPairing=false}) { Text(strings.getString(R.string.ui_cancel)) }})
+    if(legacyConsent)AlertDialog(containerColor=Panel,onDismissRequest={legacyConsent=false},title={Text(strings.getString(R.string.ui_use_legacy_wi_fi))},text={Text(strings.getString(R.string.ui_this_tv_s_older_local_mode_sends_controls_and_typed_text_unencryp))},confirmButton={TextButton(onClick={legacyConsent=false;vm.useLegacyWifi()}) { Text(strings.getString(R.string.ui_use_legacy_wi_fi_125)) }},dismissButton={TextButton(onClick={legacyConsent=false}) { Text(strings.getString(R.string.ui_cancel)) }})
     if(motion)MotionRemoteDialog(vm,state) { motion=false }
     if(textEntry)TvKeyboardDialog(vm) { textEntry=false }
     panel?.let { active -> ModalBottomSheet(onDismissRequest={panel=null},sheetState=rememberModalBottomSheetState(skipPartiallyExpanded=true),containerColor=Panel) {
@@ -231,6 +273,20 @@ private val controlHeight:Dp @Composable get()=controlTarget+8.dp
             when(active) {
                 RemotePanel.NUMBERS -> CompositionLocalProvider(LocalRemoteLayout provides layout) { NumberPad(vm,caps) }
                 RemotePanel.MORE -> CompositionLocalProvider(LocalRemoteLayout provides layout) { MoreControls(vm,caps) }
+                RemotePanel.LG_INPUTS, RemotePanel.LG_APPS -> {
+                    val inputs=active==RemotePanel.LG_INPUTS
+                    Text(strings.getString(if(inputs) R.string.label_command_input else R.string.lg_apps),fontSize=22.sp,fontWeight=FontWeight.SemiBold)
+                    if(inputs) {
+                        OutlinedButton(onClick={panel=null;vm.send(Command.TV)},modifier=Modifier.fillMaxWidth()) { Text(strings.label(Command.TV)) }
+                        OutlinedButton(onClick={panel=null;vm.send(Command.INPUT)},modifier=Modifier.fillMaxWidth()) { Text(strings.getString(R.string.lg_input_menu)) }
+                    }
+                    val targets=if(inputs)state.lgInputs else state.lgApps
+                    targets.forEach { target ->
+                        FilledTonalButton(onClick={panel=null;vm.selectLg(target,inputs)},modifier=Modifier.fillMaxWidth().heightIn(min=48.dp)) {
+                            Text(if(inputs && !target.title.equals(target.id,true)) "${target.title} · ${target.id}" else target.title)
+                        }
+                    }
+                }
                 RemotePanel.SHORTCUTS -> AppShortcuts(vm,shortcuts)
                 RemotePanel.TV_SETUP -> TvButtonEditor(vm,layout,caps,shortcuts)
                 RemotePanel.ALL_KEYS -> AllControlsRemote(vm,caps)

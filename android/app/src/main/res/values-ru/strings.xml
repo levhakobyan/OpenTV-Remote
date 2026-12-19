@@ -8,7 +8,7 @@
     <string name="ui_appearance">Оформление</string>
     <string name="ui_compatibility_privacy">Совместимость и конфиденциальность</string>
     <string name="ui_about_opentv_remote">О OpenTV-Remote</string>
-    <string name="ui_android_tv_wi_fi_control_reported_working_by_the_user_new_shortcu">Управление Android TV по Wi-Fi: пользователь подтвердил работу. Новые ярлыки и кнопки ещё нужно проверить на телевизоре. LG webOS использует локальный порт 3000 и требует разрешения на телевизоре; проверка на устройстве пока не выполнена.</string>
+    <string name="ui_android_tv_wi_fi_control_reported_working_by_the_user_new_shortcu">Управление Android TV по Wi-Fi: пользователь подтвердил работу. Новые ярлыки и кнопки ещё нужно проверить на телевизоре. LG webOS поддерживает PIN-код или разрешение на экране ТВ.</string>
     <string name="ui_bluetooth_android_9_hid_mouse_keyboard_where_supported_touchpad_g">Bluetooth: мышь и клавиатура HID на Android 9 и новее, если поддерживаются телефоном. Тачпад и гироскоп отправляют команды мыши; совместимость с телевизором нужно проверить. Клавиши Home и Escape могут работать по-разному.</string>
     <string name="ui_roku_wi_fi_control_is_restricted_by_roku_samsung_local_wi_fi_need">Roku ограничивает управление по Wi-Fi сторонними приложениями. Samsung требует совместимого локального сервиса Tizen и разрешения на телевизоре; проверка на устройстве пока не выполнена. Управление Fire TV по Wi-Fi не поддерживается. ADB и службы специальных возможностей не используются.</string>
     <string name="ui_pairing_secrets_stay_encrypted_on_your_phone_no_account_ads_or_an">Данные сопряжения хранятся на телефоне в зашифрованном виде. Без аккаунта, рекламы и аналитики. Старые режимы LG и Samsung передают данные по домашней сети без шифрования.</string>
@@ -37,7 +37,6 @@
     <string name="ui_bluetooth_remote">Пульт по Bluetooth</string>
     <string name="ui_connect_by_ip">Подключить по IP</string>
     <string name="ui_connect_to_1_s">Подключиться к %1$s?</string>
-    <string name="ui_this_lg_provider_uses_legacy_unencrypted_local_port_3000_use_a_tr">Для LG используется старый локальный порт 3000 без шифрования. Подключайтесь только в доверенной домашней сети. Разрешите сопряжение на телевизоре. Модели, требующие защищённого порта 3001, пока не поддерживаются.</string>
     <string name="ui_connect_on_trusted_wi_fi">Подключить в доверенной сети</string>
     <string name="ui_cancel">Отмена</string>
     <string name="ui_find_the_tv_s_local_ipv4_address_in_its_network_settings_we_ll_ch">Найдите локальный IPv4-адрес телевизора в его настройках сети. Мы проверим доступные сервисы управления.</string>
@@ -363,7 +362,6 @@
     <string name="status_enter_a_local_ipv4_address_such_as_192_168_1_20">Введите локальный IPv4-адрес, например 192.168.1.20.</string>
     <string name="status_checking_device_services">Проверка сервисов устройства…</string>
     <string name="status_no_supported_remote_service_responded_turn_on_the_tv_and_check_ne">Поддерживаемый сервис управления не отвечает. Включите телевизор и проверьте изоляцию устройств в сети.</string>
-    <string name="status_lg_uses_unencrypted_local_port_3000_connect_from_devices_only_on">LG использует локальный порт 3000 без шифрования. Подключайтесь из раздела «Устройства» только в доверенной домашней сети.</string>
     <string name="status_connection_paused_while_opentv_remote_is_in_the_background">Подключение приостановлено, пока OpenTV-Remote работает в фоне</string>
     <string name="status_could_not_restore_phone_hid_check_nearby_devices_permission_then">Не удалось восстановить HID телефона. Проверьте доступ к устройствам поблизости и повторите настройку.</string>
     <string name="status_roku_currently_prohibits_ecp_commands_from_third_party_mobile_pla">Roku запрещает сторонним мобильным приложениям отправлять команды ECP. OpenTV-Remote не может управлять Roku по Wi-Fi. Используйте официальный пульт Roku или попробуйте Bluetooth, если устройство поддерживает клавиатуры HID.</string>
@@ -420,7 +418,6 @@
     <string name="status_could_not_finish_pairing_try_again">Не удалось завершить сопряжение. Повторите попытку.</string>
     <string name="status_tv_denied_pairing_try_again_and_accept_the_tv_prompt">Телевизор отклонил сопряжение. Повторите и разрешите запрос на ТВ.</string>
     <string name="status_the_tv_sent_an_invalid_response_reconnect_to_try_again">Телевизор отправил некорректный ответ. Подключитесь снова.</string>
-    <string name="status_lg_connection_unavailable_this_build_supports_local_port_3000_tvs">Подключение LG недоступно. Поддерживается локальный порт 3000; для ТВ с защищённым портом 3001 требуется обновление провайдера подключения.</string>
     <string name="status_tv_disconnected_reconnect_to_continue">Телевизор отключился. Подключитесь снова.</string>
     <string name="status_pairing_timed_out_reconnect_then_accept_the_prompt_on_your_tv">Время сопряжения истекло. Подключитесь снова и разрешите запрос на телевизоре.</string>
     <string name="status_pointer_disconnected_reconnect_to_restore_navigation">Указатель отключён. Подключитесь снова для восстановления навигации.</string>
@@ -447,4 +444,24 @@
     <string name="ui_ime_selection_help">Выделение применяется со следующей правкой; перемещение курсора само по себе не передаётся на ТВ.</string>
     <string name="ui_ime_enter">Enter на ТВ</string>
     <string name="ui_ime_enter_unavailable">Дождитесь подтверждения правки или используйте кнопку отправки на ТВ.</string>
+    <string name="lg_certificate">Убедитесь, что адрес %1$s принадлежит вашему LG в домашней сети. Приложение запомнит сертификат и запросит PIN-код на экране ТВ.</string>
+    <string name="lg_enter_pin">Введите от 4 до 8 цифр с экрана LG, включая нули в начале.</string>
+    <string name="lg_pair">Подключить ТВ</string>
+    <string name="lg_prompt_instead">Нет кода? Разрешить на ТВ</string>
+    <string name="lg_pin_instead">Использовать PIN-код</string>
+    <string name="lg_timeout">Время сопряжения истекло. Подключитесь снова для получения кода.</string>
+    <string name="lg_denied">LG отклонил сопряжение. Повторите подключение и введите новый код с экрана.</string>
+    <string name="lg_unavailable">LG недоступен. Проверьте питание телевизора, Wi-Fi и LG Connect Apps в настройках сети ТВ.</string>
+    <string name="lg_changed">Сертификат LG изменился. Проверьте адрес ТВ перед сбросом сопряжения.</string>
+    <string name="lg_loading">Загрузка кнопок, приложений и входов…</string>
+    <string name="lg_turn_off">Выключить телевизор?</string>
+    <string name="lg_power_warning">Чтобы снова включить телевизор, может понадобиться кнопка на корпусе.</string>
+    <string name="lg_power_off">Выключить</string>
+    <string name="lg_apps">Установленные приложения</string>
+    <string name="lg_input_menu">Показать входы на ТВ</string>
+    <string name="lg_reset">Удалить сохранённые сертификат и ключ сопряжения LG? Раскладка и ярлыки сохранятся. Проверьте адрес ТВ перед новым сопряжением.</string>
+    <string name="lg_wake">Включить ТВ</string>
+    <string name="lg_wake_hint">Включите Mobile TV On на телевизоре заранее. Введите MAC-адрес сетевого подключения ТВ. Приложение запомнит адрес на этом телефоне.</string>
+    <string name="lg_mac">MAC-адрес ТВ</string>
+    <string name="lg_waking">Запрос отправлен. Подключение через 8 секунд…</string>
 </resources>

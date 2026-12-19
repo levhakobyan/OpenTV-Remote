@@ -101,6 +101,17 @@ import com.luma.remote.protocol.*
 @Composable internal fun Pairing(vm:RemoteViewModel) {
     val strings=LocalContext.current.resources
     val selected by vm.selected.collectAsStateWithLifecycle()
+    if(selected?.platform==Platform.LG) {
+        var pin by remember(selected?.id) { mutableStateOf("") }
+        val busy by vm.pairingBusy.collectAsStateWithLifecycle()
+        OutlinedTextField(pin,{ if(it.length<=8 && it.all { c -> c in '0'..'9' })pin=it },
+            label={Text(strings.getString(R.string.ui_tv_pairing_code))},singleLine=true,
+            keyboardOptions=KeyboardOptions(keyboardType=androidx.compose.ui.text.input.KeyboardType.NumberPassword),
+            modifier=Modifier.fillMaxWidth())
+        Button(onClick={vm.pair(pin)},enabled=WebOsProtocol.digits.matches(pin) && !busy,
+            modifier=Modifier.fillMaxWidth().heightIn(min=56.dp)) { Text(strings.getString(R.string.lg_pair)) }
+        return
+    }
     var code by rememberSaveable(selected?.id) { mutableStateOf("") }; val busy by vm.pairingBusy.collectAsStateWithLifecycle()
     Column(verticalArrangement=Arrangement.spacedBy(16.dp)) { Text(strings.getString(R.string.ui_pair_your_tv),fontSize=24.sp,fontWeight=FontWeight.Medium); Text(strings.getString(R.string.ui_enter_the_code_shown_on_your_tv),color=Muted)
         OutlinedTextField(code,{if(it.length<=6)code=it.uppercase().filter { c -> c in "0123456789ABCDEF" }},label={Text(strings.getString(R.string.ui_tv_pairing_code))},supportingText={Text(strings.getString(R.string.ui_6_characters_0_9_and_a_f))},singleLine=true,keyboardOptions=KeyboardOptions(capitalization=KeyboardCapitalization.Characters,keyboardType=androidx.compose.ui.text.input.KeyboardType.Ascii),modifier=Modifier.fillMaxWidth())
@@ -113,32 +124,30 @@ import com.luma.remote.protocol.*
     val strings=LocalContext.current.resources
 
     val devices by vm.discovery.devices.collectAsStateWithLifecycle(); val saved by vm.saved.collectAsStateWithLifecycle(); val scanning by vm.discovery.scanning.collectAsStateWithLifecycle(); val issue by vm.discovery.issue.collectAsStateWithLifecycle()
-    var manual by remember { mutableStateOf(false) }; var bluetooth by remember { mutableStateOf(false) }; var btDevices by remember { mutableStateOf<List<TvDevice>>(emptyList()) }; var consent by remember { mutableStateOf<TvDevice?>(null) }
+    var manual by remember { mutableStateOf(false) }; var bluetooth by remember { mutableStateOf(false) }; var btDevices by remember { mutableStateOf<List<TvDevice>>(emptyList()) }
     val context=LocalContext.current
     val permissions=rememberLauncherForActivityResult(ActivityResultContracts.RequestMultiplePermissions()) { grants -> if(grants.isNotEmpty() && grants.values.all { it }) { bluetooth=true; btDevices=runCatching { vm.bonded() }.getOrDefault(emptyList()) } else vm.notice.value=strings.getString(R.string.ui_bluetooth_permission_was_denied_you_can_still_connect_over_wi_fi) }
     fun bluetoothOpen() {
         if(Build.VERSION.SDK_INT>=31 && (ContextCompat.checkSelfPermission(context,Manifest.permission.BLUETOOTH_CONNECT)!=PackageManager.PERMISSION_GRANTED || ContextCompat.checkSelfPermission(context,Manifest.permission.BLUETOOTH_ADVERTISE)!=PackageManager.PERMISSION_GRANTED))permissions.launch(arrayOf(Manifest.permission.BLUETOOTH_CONNECT,Manifest.permission.BLUETOOTH_ADVERTISE))
         else { bluetooth=true; btDevices=runCatching { vm.bonded() }.getOrDefault(emptyList()) }
     }
-    fun select(tv:TvDevice) { if(tv.platform==Platform.LG)consent=tv else vm.connect(tv) }
     Column(Modifier.fillMaxSize().verticalScroll(rememberScrollState()).padding(horizontal=20.dp,vertical=12.dp),verticalArrangement=Arrangement.spacedBy(16.dp)) {
         Text(strings.getString(R.string.ui_devices),fontSize=24.sp,fontWeight=FontWeight.SemiBold)
         Row(horizontalArrangement=Arrangement.spacedBy(10.dp),verticalAlignment=Alignment.CenterVertically) { AssistChip(onClick={context.startActivity(Intent(Settings.ACTION_WIFI_SETTINGS))},label={Text(strings.getString(R.string.ui_same_wi_fi_network))},leadingIcon={Icon(Icons.Outlined.Wifi,null,Modifier.size(18.dp))}); if(scanning)CircularProgressIndicator(Modifier.size(18.dp),strokeWidth=2.dp) }
-        if(saved.isNotEmpty()) { Eyebrow(strings.getString(R.string.ui_saved_devices)); saved.forEach { tv -> DeviceCard(tv,onClick={select(tv)},forget={vm.forget(tv)}) } }
+        if(saved.isNotEmpty()) { Eyebrow(strings.getString(R.string.ui_saved_devices)); saved.forEach { tv -> DeviceCard(tv,onClick={vm.connect(tv)},forget={vm.forget(tv)}) } }
         Row(Modifier.fillMaxWidth(),verticalAlignment=Alignment.CenterVertically) { Text(strings.getString(R.string.ui_nearby),Modifier.weight(1f),fontSize=21.sp,fontWeight=FontWeight.Medium); TextButton(onClick={vm.discovery.start()},enabled=!scanning) { Icon(Icons.Outlined.Refresh,null,Modifier.size(18.dp)); Spacer(Modifier.width(6.dp)); Text(if(scanning)strings.getString(R.string.ui_searching) else strings.getString(R.string.ui_scan_again)) } }
         val nearby=devices.filter { d -> saved.none { it.id==d.id } }
         if(nearby.isEmpty())Surface(shape=RoundedCornerShape(28.dp),color=Panel) { Column(Modifier.fillMaxWidth().padding(28.dp),horizontalAlignment=Alignment.CenterHorizontally,verticalArrangement=Arrangement.spacedBy(16.dp)) {
             Icon(Icons.Outlined.Radar,null,Modifier.size(36.dp),tint=Accent)
             Text(if(scanning)strings.getString(R.string.ui_searching) else strings.getString(R.string.ui_no_tvs_found),fontSize=20.sp,fontWeight=FontWeight.Medium)
             Text(if(scanning)strings.getString(R.string.ui_keep_your_tv_on) else strings.getString(R.string.ui_check_that_your_tv_is_on_the_same_wi_fi),color=Muted,fontSize=14.sp,lineHeight=21.sp)
-        } } else nearby.forEach { tv -> DeviceCard(tv,onClick={select(tv)}) }
+        } } else nearby.forEach { tv -> DeviceCard(tv,onClick={vm.connect(tv)}) }
         issue?.let { Text(it,color=MaterialTheme.colorScheme.error,fontSize=14.sp) }
         HorizontalDivider(color=Raised)
         Text(strings.getString(R.string.ui_other_connections),fontSize=16.sp,fontWeight=FontWeight.Medium)
         OutlinedButton(onClick={bluetoothOpen()},modifier=Modifier.fillMaxWidth().heightIn(min=54.dp),shape=RoundedCornerShape(16.dp)) { Icon(Icons.Outlined.Bluetooth,null); Spacer(Modifier.width(12.dp)); Text(strings.getString(R.string.ui_bluetooth_remote)) }
         TextButton(onClick={manual=true},modifier=Modifier.fillMaxWidth().heightIn(min=48.dp)) { Text(strings.getString(R.string.ui_connect_by_ip)); Spacer(Modifier.width(8.dp)); Icon(Icons.Outlined.ArrowForward,null,Modifier.size(18.dp)) }
     }
-    consent?.let { tv -> AlertDialog(containerColor=Panel,onDismissRequest={consent=null},title={Text(strings.getString(R.string.ui_connect_to_1_s, tv.name))},text={Text(strings.getString(R.string.ui_this_lg_provider_uses_legacy_unencrypted_local_port_3000_use_a_tr))},confirmButton={TextButton(onClick={consent=null;vm.connect(tv)}) { Text(strings.getString(R.string.ui_connect_on_trusted_wi_fi)) }},dismissButton={TextButton(onClick={consent=null}) { Text(strings.getString(R.string.ui_cancel)) }}) }
     if(manual) { var host by rememberSaveable() { mutableStateOf("") }; AlertDialog(containerColor=Panel,onDismissRequest={manual=false},title={Text(strings.getString(R.string.ui_connect_by_ip))},text={Column(verticalArrangement=Arrangement.spacedBy(16.dp)) { Text(strings.getString(R.string.ui_find_the_tv_s_local_ipv4_address_in_its_network_settings_we_ll_ch),color=Muted); OutlinedTextField(host,{host=it},label={Text(strings.getString(R.string.ui_tv_ip_address))},placeholder={Text("192.168.1.20")},singleLine=true,modifier=Modifier.fillMaxWidth()) }},confirmButton={TextButton(onClick={vm.manual(host);manual=false},enabled=host.isNotBlank()) { Text(strings.getString(R.string.ui_check_device)) }},dismissButton={TextButton(onClick={manual=false}) { Text(strings.getString(R.string.ui_cancel)) }}) }
     if(bluetooth)ModalBottomSheet(onDismissRequest={bluetooth=false},sheetState=rememberModalBottomSheetState(skipPartiallyExpanded=true),containerColor=Panel) {
         val setup by vm.bluetoothSetup.collectAsStateWithLifecycle()

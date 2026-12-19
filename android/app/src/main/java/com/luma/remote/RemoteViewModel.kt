@@ -36,6 +36,7 @@ class RemoteViewModel(app:Application):AndroidViewModel(app) {
     val remote=MutableStateFlow(RemoteState())
     val notice=MutableStateFlow<String?>(null)
     val pairingBusy=MutableStateFlow(false)
+    val confirmLgPower=MutableStateFlow(false)
     val page=MutableStateFlow(0)
     val welcomed=MutableStateFlow(app.getSharedPreferences("ui",0).getBoolean("welcomed",false))
     var haptics:Boolean
@@ -65,7 +66,7 @@ class RemoteViewModel(app:Application):AndroidViewModel(app) {
     private val holds=HoldRepeater(viewModelScope)
     private var motionToken:Any?=null
     private var motionJob:Job?=null
-    private data class Request(val owner:RemoteProvider,val command:Command?=null,val app:AppShortcut?=null,val click:Boolean=false)
+    private data class Request(val owner:RemoteProvider,val command:Command?=null,val app:AppShortcut?=null,val click:Boolean=false,val target:WebOsTarget?=null,val input:Boolean=false)
     private val commands=Channel<Request>(8)
     private val cm=app.getSystemService(ConnectivityManager::class.java)
     private val network=object:ConnectivityManager.NetworkCallback() {
@@ -81,6 +82,7 @@ class RemoteViewModel(app:Application):AndroidViewModel(app) {
                 try {
                     if(request.click && remote.value.capabilities.pointer)request.owner.click()
                     request.command?.let { if(it in remote.value.capabilities.commands)request.owner.command(it) }
+                    request.target?.let { (request.owner as? WebOsProvider)?.select(it,request.input) }
                     request.app?.let { if(remote.value.capabilities.apps)request.owner.launchApp(it) }
                 } catch(e:CancellationException) { throw e }
                 catch(_:Exception) { notice.value=strings.getString(R.string.status_could_not_send_check_the_tv_connection) }
@@ -89,6 +91,7 @@ class RemoteViewModel(app:Application):AndroidViewModel(app) {
     }
     fun begin() { getApplication<Application>().getSharedPreferences("ui",0).edit().putBoolean("welcomed",true).apply(); welcomed.value=true; page.value=1; discovery.start() }
     fun connect(candidate:TvDevice) {
+        confirmLgPower.value=false
         val tv=candidate
         if(tv.platform !in setOf(Platform.ANDROID_TV,Platform.LG,Platform.SAMSUNG,Platform.BLUETOOTH)) { notice.value=strings.getString(limitation(tv.platform)); return }
         holds.stop();stopMotion(); retry?.cancel(); connection?.cancel(); observation?.cancel(); provider?.disconnect()
@@ -100,7 +103,7 @@ class RemoteViewModel(app:Application):AndroidViewModel(app) {
             var wasReady=false
             p.state.collect { state ->
                 remote.value=state
-                if(state.phase!=Phase.READY) { holds.stop();stopMotion() }
+                if(state.phase!=Phase.READY) { confirmLgPower.value=false;holds.stop();stopMotion() }
                 if(state.phase==Phase.READY && !wasReady) { wasReady=true; vault.save(tv); saved.value=vault.saved(); ui.edit().putString("last-tv",tv.id).apply() }
                 if(state.phase==Phase.ERROR && state.retryable && wasReady && foreground && tv.platform!=Platform.BLUETOOTH) {
                     wasReady=false
@@ -114,15 +117,15 @@ class RemoteViewModel(app:Application):AndroidViewModel(app) {
         val fingerprint=remote.value.identity?.fingerprint ?: return
         runCatching { provider?.trustIdentity(fingerprint) }.onSuccess { reconnect() }.onFailure { notice.value=strings.getString(R.string.status_could_not_save_the_tv_identity_try_again) }
     }
-    fun useSecureSamsung() {
-        if(selected.value?.platform!=Platform.SAMSUNG)return
+    fun useSecureWifi() {
+        if(selected.value?.platform !in setOf(Platform.LG,Platform.SAMSUNG))return
         runCatching { provider?.useSecureConnection() }.onSuccess { reconnect() }.onFailure { notice.value=strings.getString(R.string.status_could_not_switch_this_connection_try_again) }
     }
-    fun resetSamsungPairing() {
+    fun resetWifiPairing() {
         if(!remote.value.canResetPairing)return
         runCatching { provider?.resetPairing() }.onSuccess { reconnect() }.onFailure { notice.value=strings.getString(R.string.status_could_not_reset_pairing_try_again) }
     }
-    fun useLegacySamsung() {
+    fun useLegacyWifi() {
         if(!remote.value.legacyAvailable)return
         runCatching { provider?.useLegacyConnection() }.onSuccess { reconnect() }.onFailure { notice.value=strings.getString(R.string.status_could_not_save_this_connection_choice_try_again) }
     }
@@ -132,7 +135,41 @@ class RemoteViewModel(app:Application):AndroidViewModel(app) {
         selected.value=null;shortcuts.value=emptyList();layout.value=RemoteLayout();canvas.value=null;remote.value=RemoteState();page.value=1
     }
     fun reconnect() { selected.value?.let(::connect) }
+    fun changeLgPairing(pin:Boolean) {
+        val p=provider as? WebOsProvider ?: return
+        viewModelScope.launch { if(provider===p)p.changePairing(pin) }
+    }
+    fun selectLg(target:WebOsTarget,input:Boolean) {
+        val p=provider as? WebOsProvider ?: return
+        if(remote.value.phase==Phase.READY && !commands.trySend(Request(p,target=target,input=input)).isSuccess)
+            notice.value=strings.getString(R.string.status_please_wait_for_the_previous_command)
+    }
     fun send(command:Command) {
+        if(command==Command.POWER && provider is WebOsProvider) { confirmLgPower.value=true;return }
+        enqueue(command)
+    }
+    fun wakeAddress(tv:TvDevice):String = ui.getString("lg-wake:${tv.id}",null).orEmpty()
+    fun wakeLg(tv:TvDevice,raw:String) {
+        val address=WebOsWake.address(raw) ?: return
+        val owner=provider as? WebOsProvider ?: return
+        if(tv!=selected.value || remote.value.phase!=Phase.ERROR)return
+        viewModelScope.launch {
+            try {
+                withContext(Dispatchers.IO) { WebOsWake.send(address) }
+                if(provider!==owner || tv!=selected.value)return@launch
+                ui.edit().putString("lg-wake:${tv.id}",address).apply()
+                notice.value=strings.getString(R.string.lg_waking)
+                delay(8000)
+                if(foreground && owner===provider && remote.value.phase==Phase.ERROR)reconnect()
+            } catch (e:CancellationException) { throw e }
+            catch (_:Exception) { notice.value=strings.getString(R.string.lg_unavailable) }
+        }
+    }
+    fun powerOffLg() {
+        if(confirmLgPower.value && provider is WebOsProvider) enqueue(Command.POWER)
+        confirmLgPower.value=false
+    }
+    private fun enqueue(command:Command) {
         val p=provider ?: return
         if(remote.value.phase!=Phase.READY || command !in remote.value.capabilities.commands)return
         if(!commands.trySend(Request(p,command=command)).isSuccess)notice.value=strings.getString(R.string.status_please_wait_for_the_previous_command)
@@ -243,6 +280,7 @@ class RemoteViewModel(app:Application):AndroidViewModel(app) {
             selected.value=null; shortcuts.value=emptyList(); layout.value=RemoteLayout(); canvas.value=null; remote.value=RemoteState()
         }
         if(ui.getString("last-tv",null)==tv.id)ui.edit().remove("last-tv").apply()
+        ui.edit().remove("lg-wake:${tv.id}").apply()
         vault.forget(tv); saved.value=vault.saved()
     }
     fun manual(host:String) {
@@ -257,13 +295,13 @@ class RemoteViewModel(app:Application):AndroidViewModel(app) {
             if(detected==null)notice.value=strings.getString(R.string.status_no_supported_remote_service_responded_turn_on_the_tv_and_check_ne)
             else {
                 discovery.devices.update { old -> old.filterNot { it.id==detected.id }+detected }
-                if(detected.platform==Platform.LG)notice.value=strings.getString(R.string.status_lg_uses_unencrypted_local_port_3000_connect_from_devices_only_on)
-                else connect(detected)
+                notice.value=null
+                connect(saved.value.firstOrNull { detected.platform==Platform.LG && it.platform==Platform.LG && it.host==address } ?: detected)
             }
         }
     }
     fun bonded():List<TvDevice> = BluetoothProvider(getApplication()).bonded()
-    fun pause() { foreground=false;setupProvider?.disconnect(); holds.stop();stopMotion(); while(commands.tryReceive().isSuccess) { }; retry?.cancel(); connection?.cancel(); observation?.cancel(); provider?.disconnect(); remote.value=RemoteState(Phase.DISCONNECTED,"Connection paused while OpenTV-Remote is in the background",messageRes=R.string.status_connection_paused_while_opentv_remote_is_in_the_background); discovery.stop() }
+    fun pause() { confirmLgPower.value=false;foreground=false;setupProvider?.disconnect(); holds.stop();stopMotion(); while(commands.tryReceive().isSuccess) { }; retry?.cancel(); connection?.cancel(); observation?.cancel(); provider?.disconnect(); remote.value=RemoteState(Phase.DISCONNECTED,"Connection paused while OpenTV-Remote is in the background",messageRes=R.string.status_connection_paused_while_opentv_remote_is_in_the_background); discovery.stop() }
     fun resume() { foreground=true;
         setupProvider?.let { setup ->
             runCatching { setup.resumePairing() }.onFailure { bluetoothSetup.value=RemoteState(Phase.ERROR,"Could not restore phone HID. Check Nearby devices permission, then retry setup.",messageRes=R.string.status_could_not_restore_phone_hid_check_nearby_devices_permission_then) }

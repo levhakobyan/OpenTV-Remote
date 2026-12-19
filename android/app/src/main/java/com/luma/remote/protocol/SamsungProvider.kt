@@ -10,26 +10,16 @@ import okhttp3.*
 import org.json.JSONObject
 import java.util.concurrent.TimeUnit
 
-internal interface SamsungSecrets {
-    fun read(key:String):String?
-    fun write(key:String,value:String)
-    fun remove(key:String)
-}
-
 /** Token-authenticated local Tizen remote. TLS never silently downgrades or accepts a changed pin. */
 internal class SamsungProvider(
-    private val secrets:SamsungSecrets,
+    private val secrets:TvSecrets,
     private val base:OkHttpClient=SamsungProbe.http,
     private val securePort:Int=8002,
     private val legacyPort:Int=8001,
     private val hostAllowed:(String)->Boolean=LocalAddress::valid,
     private val approvalTimeout:Long=60000L
 ):RemoteProvider {
-    constructor(vault:Vault):this(object:SamsungSecrets {
-        override fun read(key:String)=vault.secret(key)
-        override fun write(key:String,value:String)=vault.putSecret(key,value)
-        override fun remove(key:String)=vault.removeSecret(key)
-    })
+    constructor(vault:Vault):this(VaultSecrets(vault))
     override val state=MutableStateFlow(RemoteState())
     private val scope=CoroutineScope(SupervisorJob()+Dispatchers.IO)
     private val sendLock=Mutex()
@@ -41,7 +31,7 @@ internal class SamsungProvider(
     private var timer:Job?=null
     private var device:TvDevice?=null
     private var info:SamsungInfo?=null
-    private var trust:SamsungTrust?=null
+    private var trust:TvTrust?=null
     private var client:OkHttpClient?=null
     private var legacy=false
     private var authRetry=false
@@ -52,7 +42,7 @@ internal class SamsungProvider(
         state.value=RemoteState(Phase.CONNECTING,"Checking Samsung TV…",messageRes=R.string.status_checking_samsung_tv)
         try {
             legacy=secrets.read(key("samsung-mode"))=="legacy"
-            val policy=SamsungTrust(secrets.read(key("samsung-pin")));trust=policy
+            val policy=TvTrust(secrets.read(key("samsung-pin")));trust=policy
             val builder=base.newBuilder().followRedirects(false).followSslRedirects(false)
             if(!legacy)builder.sslSocketFactory(policy.socketFactory(),policy).hostnameVerifier(policy.verifier(device.host))
             val http=builder.build();client=http
